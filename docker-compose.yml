@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  # 1. Dịch vụ Backend (Laravel)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: laravel_app
+    restart: always  # <-- Thêm dòng này để lỡ có lỗi nó tự khởi động lại
+    working_dir: /var/www
+    volumes:
+      - ./backend:/var/www
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    # Câu lệnh này chia làm 2 phần: Cài đặt VÀ Khởi động server
+    command: bash -c "php artisan serve --host=0.0.0.0 --port=8000"
+    networks:
+      - app-network
+
+  # 2. Dịch vụ Frontend (React + Vite)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: react_app
+    restart: unless-stopped
+    volumes:
+      - ./frontend:/app
+      # Giữ lại node_modules trong container để không xung đột với máy thật
+      - /app/node_modules
+    ports:
+      - "5173:5173"
+    # Lệnh chạy dev server
+    command: sh -c "npm install && npm run dev -- --host"
+    networks:
+      - app-network
+
+  # 3. Dịch vụ Database (MySQL)
+  db:
+    image: mysql:8.0
+    container_name: mysql_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: laravel_db
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_PASSWORD: password
+      MYSQL_USER: laravel_user
+    ports:
+      - "3306:3306"
+    volumes:
+      - dbdata:/var/lib/mysql
+    networks:
+      - app-network
+
+  # (Tùy chọn) PhpMyAdmin để xem Database cho dễ
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      MYSQL_ROOT_PASSWORD: rootpassword
+    networks:
+      - app-network
+
+# Định nghĩa mạng và ổ đĩa ảo
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  dbdata:
